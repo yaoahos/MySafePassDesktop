@@ -19,11 +19,11 @@ MySafePass 桌面版是一个离线优先的密码管理器。界面与数据模
 
 | 解锁                               | 主界面                             | 条目详情                         |
 |:----------------------------------:|:----------------------------------:|:--------------------------------:|
-| ![解锁](docs/images/01-unlock.png) | ![主界面](docs/images/02-main.png) | ![条目](docs/images/03-edit.png) |
+| <img src="docs/images/01-unlock.png" width="268" alt="解锁"> | <img src="docs/images/02-main.png" width="268" alt="主界面"> | <img src="docs/images/03-edit.png" width="268" alt="条目详情"> |
 
 | 设置                                 | 安全中心                                 | 密码生成器                              |
 |:------------------------------------:|:----------------------------------------:|:---------------------------------------:|
-| ![设置](docs/images/04-settings.png) | ![安全中心](docs/images/05-security.png) | ![生成器](docs/images/06-generator.png) |
+| <img src="docs/images/04-settings.png" width="268" alt="设置"> | <img src="docs/images/05-security.png" width="268" alt="安全中心"> | <img src="docs/images/06-generator.png" width="268" alt="密码生成器"> |
 
 ---
 
