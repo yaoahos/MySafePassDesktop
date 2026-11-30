@@ -7,8 +7,8 @@ MySafePass 桌面版是一个离线优先的密码管理器。界面与数据模
 - 正式版本：`1.0.0`
 - 支持平台：Windows 10 / 11（x64，需要 WebView2 运行时）
 - 安装包：`MySafePass_1.0.0_x64-setup.exe`（NSIS）
-- 安装包大小：2,397,528 字节
-- SHA-256：`1468DF4B89FDC5AE7CC8F70F11BD7758B272B598C3BC3BB36344A87EC39BBA2A`
+- 安装包大小：2,397,674 字节
+- SHA-256：`C996D9951DC30EC04DBCF8347F3A9E3AC19FFB5462FAD176748766AFC1040C81`
 - 发布下载：[Releases](https://github.com/yaoahos/MySafePassDesktop/releases)
 
 > 本项目为独立实现，未使用任何第三方应用的源代码；界面与交互仅作设计参考。密码库格式与 Android 版互通。

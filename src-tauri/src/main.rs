@@ -10,7 +10,8 @@ use tauri::Manager;
 /// （即使落盘是原子的，也只是「谁最后保存谁赢」，用户看到的是数据凭空回退）。
 ///
 /// 命名为 `Local\` 前缀：只在当前登录会话内唯一，多用户/远程会话各自独立，
-/// 不会因为另一个用户开着就拒绝登录。创建失败时放行——宁可多开，也不能打不开。
+/// 不会因为另一个用户开着就拒绝登录。创建失败时放行；已有互斥量但找不到窗口时同样放行
+/// ——宁可多开，也不能打不开。
 #[cfg(windows)]
 fn claim_single_instance() {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
@@ -34,13 +35,27 @@ fn claim_single_instance() {
     }
 
     // 已有实例：把它叫到前台再退出，避免用户点图标没反应。
+    //
+    // 先重试几次再判定：另一个实例可能刚起来，窗口还没建好，这一瞬间找不到窗口
+    // 并不代表没有实例。
     let title = wide("MySafePass");
-    let hwnd = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
-    if !hwnd.is_null() {
-        unsafe {
-            ShowWindow(hwnd, SW_RESTORE);
-            SetForegroundWindow(hwnd);
+    let mut hwnd = std::ptr::null_mut();
+    for _ in 0..20 {
+        hwnd = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
+        if !hwnd.is_null() {
+            break;
         }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if hwnd.is_null() {
+        // 互斥量在、窗口却怎么都找不到：持有者多半是残留进程（强杀后没退干净，
+        // 或者卡在启动早期）。此时退出会让用户点图标毫无反应，比多开一个实例更糟。
+        // 放行本次启动，不再等待。
+        return;
+    }
+    unsafe {
+        ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
     }
     std::process::exit(0);
 }

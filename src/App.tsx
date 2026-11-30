@@ -520,15 +520,9 @@ export default function App() {
       try {
         await createVault(name, password);
         await refreshFromBackend();
-        // 新建（含空库）后立即同步，避免一端有库、另一端没有
-        if (settings.webdav.enabled && settings.webdav.baseUrl.trim()) {
-          try {
-            const r = await webdavSync(settings.webdav, "MERGE");
-            await applySync(r, null);
-          } catch (e) {
-            flashSync("err", syncErrorText("同步失败：", e));
-          }
-        }
+        // 建库不自动推云端：空库没有内容要传，而「建完就同步」会在云端已有同名库时
+        // 立刻弹冲突框，用户还没做任何操作就被打断。真正的上传交给首次保存后的自动同步，
+        // 或用户自己点同步——那时提示改名才有上下文。
         // create_vault 已切换 current，这里再把条目选中状态理顺
         setSelectItemId(null);
         setSection("ALL");
@@ -539,7 +533,7 @@ export default function App() {
         return String(e);
       }
     },
-    [refreshFromBackend, settings.webdav, applySync, flashSync],
+    [refreshFromBackend],
   );
 
   // ------------------------------------------------------------ 从本地恢复（对齐手机端 UnlockScreen）
@@ -707,16 +701,19 @@ export default function App() {
 
   // ------------------------------------------------------------ 自动同步（保存后延迟上传，对齐手机端 scheduleSync）
 
-  const syncSigRef = useRef<string>("");
+  const syncSigRef = useRef<{ id: string; sig: string }>({ id: "", sig: "" });
   useEffect(() => {
     if (!vault) {
-      syncSigRef.current = "";
+      syncSigRef.current = { id: "", sig: "" };
       return;
     }
     const sig = `${vault.updatedAt}:${vault.revision}`;
     const prev = syncSigRef.current;
-    syncSigRef.current = sig;
-    if (!prev || prev === sig) return; // 首次装载或无变化：不触发
+    syncSigRef.current = { id: vault.id, sig };
+    // 首次装载、换库（含刚建库）都不算「用户改了内容」：不触发上传。
+    // 否则从设置里建库会和云端已有的同名库撞上，用户什么都没做就弹冲突框。
+    if (!prev.id || prev.id !== vault.id) return;
+    if (prev.sig === sig) return;
     const cfg = settings.webdav;
     if (!settings.autoSync || !cfg.enabled || !/^https?:\/\//i.test(cfg.baseUrl)) return;
     const t = window.setTimeout(() => {
