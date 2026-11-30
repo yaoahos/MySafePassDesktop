@@ -1,0 +1,36 @@
+# ---- 依赖与构建产物 ----
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+interop/build/
+interop/.gradle/
+interop/.kotlin/
+
+# ---- 安装包产物（只通过 GitHub Releases 分发）----
+*.exe
+
+# ---- 日志与临时文件 ----
+*.log
+*.tmp
+*.bak
+
+# ---- 签名与密钥（绝不提交）----
+*.keystore
+*.jks
+
+# ---- 密码库数据（互操作测试夹具为固定样本，放行）----
+*.spv
+!interop/fixtures/**/*.spv
+
+# ---- 本机协作备忘与工具状态（不入库）----
+AGENTS.md
+.workbuddy/
+
+# ---- IDE / 操作系统噪声 ----
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
