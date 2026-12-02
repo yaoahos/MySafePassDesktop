@@ -49,9 +49,16 @@ function normalizeHex(input: string): string | null {
   return `#${clean.toUpperCase()}`;
 }
 
+/**
+ * 标签管理：列表 / 编辑 / 删除确认三个视图，共用同一个弹窗。
+ *
+ * 编辑与删除各有自己的标题和返回箭头（见 Dialog 的 onBack），
+ * 删除确认不再挤在底部按钮行里——那一行放不下三组按钮，会把
+ * 「取消」挤到删除按钮原来的位置上，点两次就误触。
+ */
 export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
   const vault = ctx.vault;
-  const [view, setView] = useState<"list" | "edit">("list");
+  const [view, setView] = useState<"list" | "edit" | "delete">("list");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [color, setColor] = useState(LABEL_PALETTE[0]);
@@ -60,8 +67,6 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
   const [showPalette, setShowPalette] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** 删除标签会同时从所有条目上摘掉它，先确认再执行。 */
-  const [confirmDel, setConfirmDel] = useState(false);
 
   if (!vault) return null;
 
@@ -93,7 +98,6 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
     setHexInput("");
     setShowPalette(false);
     setError(null);
-    setConfirmDel(false);
     setView("edit");
   };
 
@@ -105,7 +109,6 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
     setHexInput("");
     setShowPalette(false);
     setError(null);
-    setConfirmDel(false);
     setView("edit");
   };
 
@@ -165,8 +168,20 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
     }
   };
 
+  const title =
+    view === "list" ? "标签管理" : view === "delete" ? "删除标签" : editingId ? "编辑标签" : "新建标签";
+
   return (
-    <Dialog title="标签管理" onClose={onClose} width={540} className="dialog-roomy label-manager-dialog">
+    <Dialog
+      title={title}
+      onBack={view === "list" ? undefined : () => {
+        setError(null);
+        setView(view === "delete" ? "edit" : "list");
+      }}
+      onClose={onClose}
+      width={540}
+      className="dialog-roomy label-manager-dialog"
+    >
       {view === "list" && (
         <div className="dlg-section grow">
           <button className="btn primary block" onClick={openNew}>
@@ -196,7 +211,6 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
 
       {view === "edit" && (
         <div className="dlg-section column grow">
-          <div className="dlg-section-title">{editingId ? "编辑标签" : "新建标签"}</div>
           <div className="form-row">
             <label className="field-caption">标签名称</label>
             <input
@@ -270,34 +284,45 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
           {error && <div className="err-text">{error}</div>}
 
           <div className="row" style={{ marginTop: "auto", paddingTop: 16, justifyContent: "flex-end" }}>
-            {editingId &&
-              (confirmDel ? (
-                <span className="row" style={{ gap: 6, marginRight: "auto" }}>
-                  <span className="small" style={{ color: "var(--danger)" }}>
-                    确认删除该标签？{countOf(editingId)} 个条目会移除它
-                  </span>
-                  <button className="btn sm danger" disabled={busy} onClick={() => void remove()}>
-                    确认删除
-                  </button>
-                  <button className="btn sm" onClick={() => setConfirmDel(false)}>
-                    取消
-                  </button>
-                </span>
-              ) : (
-                <button
-                  className="btn danger"
-                  disabled={busy}
-                  onClick={() => setConfirmDel(true)}
-                  style={{ marginRight: "auto" }}
-                >
-                  删除标签
-                </button>
-              ))}
+            {editingId && (
+              <button
+                className="btn danger"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setView("delete");
+                }}
+                style={{ marginRight: "auto" }}
+              >
+                删除标签
+              </button>
+            )}
             <button className="btn" onClick={() => setView("list")}>
               取消
             </button>
             <button className="btn primary" disabled={busy} onClick={() => void save()}>
               {busy ? "保存中…" : "保存"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {view === "delete" && (
+        <div className="dlg-section column grow">
+          <div style={{ lineHeight: 1.8 }}>
+            删除「{name}」后，
+            {editingId && countOf(editingId) > 0
+              ? `${countOf(editingId)} 个条目会移除该标签，`
+              : ""}
+            标签本身无法恢复。
+          </div>
+          {error && <div className="err-text">{error}</div>}
+          <div className="row" style={{ marginTop: "auto", paddingTop: 16, justifyContent: "flex-end" }}>
+            <button className="btn" autoFocus disabled={busy} onClick={() => setView("edit")}>
+              取消
+            </button>
+            <button className="btn danger" disabled={busy} onClick={() => void remove()}>
+              {busy ? "删除中…" : "删除"}
             </button>
           </div>
         </div>

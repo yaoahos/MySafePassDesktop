@@ -4,12 +4,15 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function Dialog({
   title,
   onClose,
+  onBack,
   children,
   width,
   className,
 }: {
   title: string;
   onClose: () => void;
+  /** 多级视图（如标签管理的列表 → 编辑）用：标题左侧显示返回箭头 */
+  onBack?: () => void;
   children: ReactNode;
   width?: number;
   className?: string;
@@ -42,6 +45,11 @@ export function Dialog({
         ref={ref}
       >
         <div className="dialog-header">
+          {onBack && (
+            <button className="dialog-back" onClick={onBack} title="返回" aria-label="返回">
+              ←
+            </button>
+          )}
           <div className="dialog-title">{title}</div>
           <button className="dialog-x" onClick={onClose} title="关闭" aria-label="关闭">
             ✕
