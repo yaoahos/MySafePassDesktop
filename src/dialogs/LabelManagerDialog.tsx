@@ -62,7 +62,12 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
 
   if (!vault) return null;
 
-  const sorted = [...vault.labels].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "zh-Hans-CN"));
+  // 与条目排序同一套规则：拼音 + 数字按数值（"2" 在 "11" 前）、忽略大小写。
+  const sorted = [...vault.labels].sort(
+    (a, b) =>
+      a.sortOrder - b.sortOrder ||
+      a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true, sensitivity: "base" })
+  );
   const countOf = (id: string) => vault.items.filter((i) => i.labelIds.includes(id)).length;
 
   const persist = async (labels: Label[], okMsg: string) => {

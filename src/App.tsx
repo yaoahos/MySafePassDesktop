@@ -1007,7 +1007,12 @@ export default function App() {
       return itemMatches(i, q, settings.searchPasswords);
     });
     // 排序（对齐手机端 SortMode：标题拼音升序 / 最近更新 / 最近创建，时间类默认降序）
-    if (sortMode === "TITLE") arr.sort((a, b) => a.title.localeCompare(b.title, "zh-Hans-CN"));
+    // 标题用 ICU 排序：中文按拼音、英文按字母，numeric 让 "2" 排在 "11" 前面
+    // （逐位比较会把 11、12、13 排到 2、3 之前），sensitivity "base" 忽略大小写与全半角。
+    if (sortMode === "TITLE")
+      arr.sort((a, b) =>
+        a.title.localeCompare(b.title, "zh-Hans-CN", { numeric: true, sensitivity: "base" })
+      );
     else if (sortMode === "UPDATED") arr.sort((a, b) => a.updatedAt - b.updatedAt);
     else arr.sort((a, b) => a.createdAt - b.createdAt);
     if (!sortAsc) arr.reverse();
