@@ -1759,6 +1759,10 @@ fn pick_installer_asset(assets: Option<&Vec<serde_json::Value>>) -> InstallerAss
 }
 
 /// GitHub 白名单域名。下载时每一跳重定向都要复核，不能只看初始 URL。
+///
+/// `release-assets.githubusercontent.com` 是现役的资产分发域名：
+/// `github.com/.../releases/download/...` 会 302 到这里。少了它，重定向第一跳就被拒。
+/// `objects.` / `github-releases.` 是旧域名，保留兼容老版本的跳转。
 fn github_host_allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
@@ -1768,6 +1772,7 @@ fn github_host_allowed(url: &str) -> bool {
         "github.com",
         "objects.githubusercontent.com",
         "github-releases.githubusercontent.com",
+        "release-assets.githubusercontent.com",
     ]
     .iter()
     .any(|allowed| host.eq_ignore_ascii_case(allowed))
@@ -2084,8 +2089,14 @@ mod tests {
         assert!(github_host_allowed(
             "https://objects.githubusercontent.com/x"
         ));
+        // GitHub 现在把 releases/download 302 到这个域名，缺了它就下载不了
+        assert!(github_host_allowed(
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1/x?sp=r"
+        ));
         assert!(!github_host_allowed("https://evil.example.com/x"));
         assert!(!github_host_allowed("http://github.com/x"));
+        // 形似域名不能混过去
+        assert!(!github_host_allowed("https://github.com.evil.example/x"));
     }
 
     #[test]
