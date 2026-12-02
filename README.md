@@ -4,11 +4,11 @@ MySafePass 桌面版是一个离线优先的密码管理器。界面与数据模
 
 - 项目名：`MySafePass Desktop`
 - 应用标识：`com.yaoahos.mysafepass.desktop`
-- 正式版本：`1.0.0`
+- 正式版本：`1.0.1`
 - 支持平台：Windows 10 / 11（x64，需要 WebView2 运行时）
-- 安装包：`MySafePass_1.0.0_x64-setup.exe`（NSIS）
-- 安装包大小：2,397,674 字节
-- SHA-256：`C996D9951DC30EC04DBCF8347F3A9E3AC19FFB5462FAD176748766AFC1040C81`
+- 安装包：`MySafePass_1.0.1_x64-setup.exe`（NSIS）
+- 安装包大小：2,399,302 字节
+- SHA-256：`198D63A2BA199B4DD1844708AB0AB377E22CC684875C600E80CD7D8BC89A822C`
 - 发布下载：[Releases](https://github.com/yaoahos/MySafePassDesktop/releases)
 
 > 本项目为独立实现，未使用任何第三方应用的源代码；界面与交互仅作设计参考。密码库格式与 Android 版互通。
@@ -175,7 +175,7 @@ npx tauri build
 产物：
 
 ```text
-src-tauri/target/release/bundle/nsis/MySafePass_1.0.0_x64-setup.exe
+src-tauri/target/release/bundle/nsis/MySafePass_1.0.1_x64-setup.exe
 ```
 
 首次打包会自动下载 NSIS 打包工具链，需要能访问外网；网络受限时请自行配置代理或镜像后再重试。
@@ -296,8 +296,7 @@ MySafePassDesktop/
 
 **2026/12/02 · 1.0.1**
 - 修复：进程被强制结束后点击图标无法启动
-- 修复：新建密码库会误向云端推送，同名库误报冲突
-- 修复：切换或新建密码库触发多余同步
+- 修复：新建或切换密码库时误向云端推送并触发多余同步，同名库误报冲突
 - 修复：标题与标签改为自然序，11、12、13 不再排在 2、3 之前
 - 修复：彻底删除条目、删除标签与历史、放弃新建前缺少确认
 

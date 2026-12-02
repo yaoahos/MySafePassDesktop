@@ -1,6 +1,6 @@
 [package]
 name = "mysafepass"
-version = "1.0.0"
+version = "1.0.1"
 description = "MySafePass 桌面端"
 authors = ["yaoahos"]
 edition = "2021"
