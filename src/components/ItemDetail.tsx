@@ -11,6 +11,7 @@ import { PasswordHistoryDialog } from "../dialogs/PasswordHistoryDialog";
 import { nativeDialog, pickAnyFile, saveExport } from "../api";
 import { normalizeIconFile } from "../iconCodec";
 import { QrScanDialog } from "./QrScanDialog";
+import { sortLabels } from "../titleOrder";
 import {
   MASK,
   copyText,
@@ -164,6 +165,8 @@ function ItemDetailInner({
   const [editing, setEditing] = useState(false);
   /** 删除二次确认（v1 项 6：删除要确认提示） */
   const [confirmDel, setConfirmDel] = useState(false);
+  /** 新建草稿的「删除」等于放弃创建：未落库，同样先确认一次 */
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** 回收站「彻底删除」：不可恢复，必须确认 */
   const [confirmPurge, setConfirmPurge] = useState(false);
   /** 删字段 / 删备注 / 清文件：草稿态改动，保存后才生效，同样先确认一次 */
@@ -184,6 +187,7 @@ function ItemDetailInner({
     setEditing(isNew);
     // 切换条目 / 新建时清掉上一次的弹窗状态，避免"点新建却弹出回收站确认"
     setConfirmDel(false);
+    setConfirmDiscard(false);
     setConfirmPurge(false);
     setConfirmRemove(null);
     setFieldDlg(null);
@@ -357,6 +361,27 @@ function ItemDetailInner({
           }}
         >
           移入回收站
+        </button>
+      </div>
+    </Dialog>
+  ) : null;
+
+  /** 新建草稿点「删除」：等同放弃创建，先确认 */
+  const discardConfirm = confirmDiscard ? (
+    <Dialog title="放弃新建" onClose={() => setConfirmDiscard(false)} width={380}>
+      <div style={{ lineHeight: 1.8 }}>这条条目尚未保存，放弃后已填写的内容不会保留。</div>
+      <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+        <button className="btn" onClick={() => setConfirmDiscard(false)}>
+          取消
+        </button>
+        <button
+          className="btn danger"
+          onClick={() => {
+            setConfirmDiscard(false);
+            void onDelete().catch((e) => notify(String(e), "error"));
+          }}
+        >
+          放弃
         </button>
       </div>
     </Dialog>
@@ -647,7 +672,7 @@ function ItemDetailInner({
             className="btn danger"
             onClick={() => {
               if (isNew) {
-                void onDelete();
+                setConfirmDiscard(true);
                 return;
               }
               setConfirmDel(true);
@@ -657,6 +682,7 @@ function ItemDetailInner({
           </button>
         </div>
         {deleteConfirm}
+        {discardConfirm}
         {historyDialog}
         <div className="spacer-16" />
       </div>
@@ -926,7 +952,7 @@ function ItemDetailInner({
         <div className="card-title">标签</div>
         <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
           {labels.length === 0 && <span className="muted small">暂无标签，可在“标签管理”中创建</span>}
-          {labels.map((l) => {
+          {sortLabels(labels).map((l) => {
             const on = draft.labelIds.includes(l.id);
             const color = labelColorCss(l.color);
             return (
@@ -1005,6 +1031,7 @@ function ItemDetailInner({
           </>
         )}
       </div>
+      {discardConfirm}
       {pendingLeave && (
         <Dialog title="放弃未保存的修改？" onClose={() => setPendingLeave(null)} width={380}>
           <div className="muted">当前条目有改动尚未保存，离开后这些改动会丢失。</div>

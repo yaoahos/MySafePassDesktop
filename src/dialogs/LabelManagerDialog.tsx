@@ -4,6 +4,7 @@ import { LabelGlyph } from "../components/LabelGlyph";
 import { updateVault } from "../api";
 import type { Label } from "../types";
 import { labelColorCss, newId } from "../utils";
+import { sortLabels } from "../titleOrder";
 import type { AppCtx } from "../app-context";
 
 /** 对齐移动端 LabelManagerScreen.labelPalette（20 色） */
@@ -64,12 +65,8 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
 
   if (!vault) return null;
 
-  // 与条目排序同一套规则：拼音 + 数字按数值（"2" 在 "11" 前）、忽略大小写。
-  const sorted = [...vault.labels].sort(
-    (a, b) =>
-      a.sortOrder - b.sortOrder ||
-      a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true, sensitivity: "base" })
-  );
+  // 与条目排序同一套规则（titleOrder.ts）：先按排序位，再按名字的拼音 / 数字。
+  const sorted = sortLabels(vault.labels);
   const countOf = (id: string) => vault.items.filter((i) => i.labelIds.includes(id)).length;
 
   const persist = async (labels: Label[], okMsg: string) => {

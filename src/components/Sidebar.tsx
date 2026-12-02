@@ -2,6 +2,7 @@ import type { Label, VaultMeta } from "../types";
 import type { SectionFilter } from "../app-context";
 import { LabelGlyph } from "./LabelGlyph";
 import { Icon, type IconName } from "./icons";
+import { sortLabels } from "../titleOrder";
 
 const SECTIONS: { key: SectionFilter; label: string; icon: IconName }[] = [
   { key: "ALL", label: "全部", icon: "menu" },
@@ -70,7 +71,7 @@ export function Sidebar({
           暂无标签
         </div>
       )}
-      {labels.map((l) => (
+      {sortLabels(labels).map((l) => (
         <button
           key={l.id}
           className={`label-row${labelFilter === l.id ? " active" : ""}`}
