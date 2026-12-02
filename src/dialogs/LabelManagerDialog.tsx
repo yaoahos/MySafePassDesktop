@@ -59,6 +59,8 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
   const [showPalette, setShowPalette] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 删除标签会同时从所有条目上摘掉它，先确认再执行。 */
+  const [confirmDel, setConfirmDel] = useState(false);
 
   if (!vault) return null;
 
@@ -94,6 +96,7 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
     setHexInput("");
     setShowPalette(false);
     setError(null);
+    setConfirmDel(false);
     setView("edit");
   };
 
@@ -105,6 +108,7 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
     setHexInput("");
     setShowPalette(false);
     setError(null);
+    setConfirmDel(false);
     setView("edit");
   };
 
@@ -269,11 +273,29 @@ export function LabelManagerDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () 
           {error && <div className="err-text">{error}</div>}
 
           <div className="row" style={{ marginTop: "auto", paddingTop: 16, justifyContent: "flex-end" }}>
-            {editingId && (
-              <button className="btn danger" disabled={busy} onClick={() => void remove()} style={{ marginRight: "auto" }}>
-                删除标签
-              </button>
-            )}
+            {editingId &&
+              (confirmDel ? (
+                <span className="row" style={{ gap: 6, marginRight: "auto" }}>
+                  <span className="small" style={{ color: "var(--danger)" }}>
+                    确认删除该标签？{countOf(editingId)} 个条目会移除它
+                  </span>
+                  <button className="btn sm danger" disabled={busy} onClick={() => void remove()}>
+                    确认删除
+                  </button>
+                  <button className="btn sm" onClick={() => setConfirmDel(false)}>
+                    取消
+                  </button>
+                </span>
+              ) : (
+                <button
+                  className="btn danger"
+                  disabled={busy}
+                  onClick={() => setConfirmDel(true)}
+                  style={{ marginRight: "auto" }}
+                >
+                  删除标签
+                </button>
+              ))}
             <button className="btn" onClick={() => setView("list")}>
               取消
             </button>

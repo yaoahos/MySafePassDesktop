@@ -164,6 +164,15 @@ function ItemDetailInner({
   const [editing, setEditing] = useState(false);
   /** 删除二次确认（v1 项 6：删除要确认提示） */
   const [confirmDel, setConfirmDel] = useState(false);
+  /** 回收站「彻底删除」：不可恢复，必须确认 */
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  /** 删字段 / 删备注 / 清文件：草稿态改动，保存后才生效，同样先确认一次 */
+  const [confirmRemove, setConfirmRemove] = useState<
+    | null
+    | { kind: "field"; id: string; label: string }
+    | { kind: "notes" }
+    | { kind: "file"; id: string }
+  >(null);
 
   // 仅在切换条目（id 变）或新建态变化时重置草稿。不能依赖整个 item：
   // 顶层 vault 回写（如删除历史、同步刷新）会产生同 id 的新引用，若依赖 item
@@ -175,6 +184,8 @@ function ItemDetailInner({
     setEditing(isNew);
     // 切换条目 / 新建时清掉上一次的弹窗状态，避免"点新建却弹出回收站确认"
     setConfirmDel(false);
+    setConfirmPurge(false);
+    setConfirmRemove(null);
     setFieldDlg(null);
     setGenFieldId(null);
     setHistFieldId(null);
@@ -346,6 +357,75 @@ function ItemDetailInner({
           }}
         >
           移入回收站
+        </button>
+      </div>
+    </Dialog>
+  ) : null;
+
+  /** 彻底删除确认（回收站内，不可恢复） */
+  const purgeConfirm = confirmPurge ? (
+    <Dialog title="彻底删除" onClose={() => setConfirmPurge(false)} width={380}>
+      <div style={{ lineHeight: 1.8 }}>
+        “{draft.title || "未命名"}”将被永久删除，无法恢复。
+      </div>
+      <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+        <button className="btn" onClick={() => setConfirmPurge(false)}>
+          取消
+        </button>
+        <button
+          className="btn danger"
+          onClick={() => {
+            setConfirmPurge(false);
+            void onPurge().catch((e) => notify(String(e), "error"));
+          }}
+        >
+          永久删除
+        </button>
+      </div>
+    </Dialog>
+  ) : null;
+
+  /** 删字段 / 删备注 / 清文件确认 */
+  const removeConfirm = confirmRemove ? (
+    <Dialog
+      title={
+        confirmRemove.kind === "notes" ? "删除备注" : confirmRemove.kind === "file" ? "清除文件" : "删除字段"
+      }
+      onClose={() => setConfirmRemove(null)}
+      width={380}
+    >
+      <div style={{ lineHeight: 1.8 }}>
+        {confirmRemove.kind === "notes"
+          ? "备注内容会被清空，保存后生效。"
+          : confirmRemove.kind === "file"
+            ? "将移除此字段上的附件，保存后生效。"
+            : `将移除字段「${confirmRemove.label || "未命名"}」，保存后生效。`}
+      </div>
+      <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+        <button className="btn" onClick={() => setConfirmRemove(null)}>
+          取消
+        </button>
+        <button
+          className="btn danger"
+          onClick={() => {
+            if (confirmRemove.kind === "notes") {
+              patch({ notes: "", notesLabel: "备注", notesType: "MULTILINE", notesPosition: -1 });
+            } else if (confirmRemove.kind === "file") {
+              patchField(confirmRemove.id, { value: "", fileName: undefined });
+            } else {
+              const gone = draft.fields.findIndex((x) => x.id === confirmRemove.id);
+              if (gone >= 0) {
+                patch({
+                  fields: draft.fields.filter((x) => x.id !== confirmRemove.id),
+                  // 对齐手机端 onFieldDelete：备注位在被删字段之后则前移
+                  notesPosition: draft.notesPosition > gone ? draft.notesPosition - 1 : draft.notesPosition,
+                });
+              }
+            }
+            setConfirmRemove(null);
+          }}
+        >
+          {confirmRemove.kind === "file" ? "清除" : "删除"}
         </button>
       </div>
     </Dialog>
@@ -677,9 +757,7 @@ function ItemDetailInner({
                     <button
                       className="icon-btn"
                       title="删除备注"
-                      onClick={() =>
-                        patch({ notes: "", notesLabel: "备注", notesType: "MULTILINE", notesPosition: -1 })
-                      }
+                      onClick={() => setConfirmRemove({ kind: "notes" })}
                     >
                       <Icon name="trash" size={15} />
                     </button>
@@ -759,7 +837,7 @@ function ItemDetailInner({
                       title="清除文件"
                       onClick={(e) => {
                         e.stopPropagation();
-                        patchField(f.id, { value: "", fileName: undefined });
+                        setConfirmRemove({ kind: "file", id: f.id });
                       }}
                     >
                       <Icon name="close" size={15} />
@@ -819,13 +897,7 @@ function ItemDetailInner({
                   <button
                     className="icon-btn"
                     title="删除字段"
-                    onClick={() =>
-                      patch({
-                        fields: draft.fields.filter((x) => x.id !== f.id),
-                        // 对齐手机端 onFieldDelete（ItemEditScreen.kt:350-351）：备注位在被删字段之后则前移
-                        notesPosition: draft.notesPosition > row ? draft.notesPosition - 1 : draft.notesPosition,
-                      })
-                    }
+                    onClick={() => setConfirmRemove({ kind: "field", id: f.id, label: f.label })}
                   >
                     <Icon name="trash" size={15} />
                   </button>
@@ -927,7 +999,7 @@ function ItemDetailInner({
             <button className="btn primary" onClick={() => onRestore().catch((e) => notify(String(e), "error"))}>
               恢复
             </button>
-            <button className="btn danger" onClick={() => onPurge().catch((e) => notify(String(e), "error"))}>
+            <button className="btn danger" onClick={() => setConfirmPurge(true)}>
               彻底删除
             </button>
           </>
@@ -1029,6 +1101,8 @@ function ItemDetailInner({
       )}
       {historyDialog}
       {deleteConfirm}
+      {purgeConfirm}
+      {removeConfirm}
       <div className="spacer-16" />
     </div>
   );

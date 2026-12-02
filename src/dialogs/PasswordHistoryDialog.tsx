@@ -19,6 +19,8 @@ export function PasswordHistoryDialog({
 }) {
   const [shown, setShown] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState(false);
+  // 删除立即落盘、无法撤销：先在同一弹窗里确认，再执行。
+  const [confirmIndex, setConfirmIndex] = useState<number | null>(null);
   const entries = field.history ?? [];
 
   const remove = async (index: number) => {
@@ -27,6 +29,7 @@ export function PasswordHistoryDialog({
     try {
       await onDelete(index);
       setShown({});
+      setConfirmIndex(null);
     } finally {
       setBusy(false);
     }
@@ -37,7 +40,21 @@ export function PasswordHistoryDialog({
       <div className="muted small" style={{ marginBottom: 10 }}>
         {field.label || "密码"}
       </div>
-      {entries.length === 0 ? (
+      {confirmIndex !== null ? (
+        <>
+          <div style={{ lineHeight: 1.8 }}>
+            这条历史值会从「{field.label || "密码"}」中移除，删除后无法恢复。
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+            <button className="btn" disabled={busy} onClick={() => setConfirmIndex(null)}>
+              取消
+            </button>
+            <button className="btn danger" disabled={busy} onClick={() => void remove(confirmIndex)}>
+              删除
+            </button>
+          </div>
+        </>
+      ) : entries.length === 0 ? (
         <div className="hint-text">还没有历史记录。改一次这个字段就会把旧值记下来。</div>
       ) : (
         <div className="history-list">
@@ -74,9 +91,7 @@ export function PasswordHistoryDialog({
                   className="icon-btn"
                   title="删除这一条"
                   disabled={busy}
-                  onClick={() => {
-                    void remove(index);
-                  }}
+                  onClick={() => setConfirmIndex(index)}
                 >
                   <Icon name="trash" size={15} />
                 </button>
