@@ -380,6 +380,16 @@ const NOTES_NOISE = [
   "更新于",
 ];
 
+/**
+ * 变更条目的行首动词（CHANGELOG 约定）。
+ *
+ * 这类行一定是更新内容，不能再按关键词过滤：否则「修复：…安装包下载地址无效…」
+ * 这种既有动词又含「安装包」的行会被当成发布信息丢掉，App 里看起来像日志没更新。
+ */
+const CHANGE_VERBS = ["新增", "优化", "变更", "修复", "改进", "调整"];
+
+const isChangeLine = (line: string) => CHANGE_VERBS.some((verb) => line.startsWith(verb));
+
 const DATE_LINE = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/;
 const HEADING_LINE = /^\d{4}[/-]\d{1,2}[/-]\d{1,2}\s*[·\-—]?\s*v?\d+(?:\.\d+)*$/;
 
@@ -398,7 +408,7 @@ export function releaseNotes(raw: string, limit = Number.POSITIVE_INFINITY): str
         .trim()
     )
     .filter((line) => line !== "")
-    .filter((line) => !NOTES_NOISE.some((noise) => line.includes(noise)))
+    .filter((line) => isChangeLine(line) || !NOTES_NOISE.some((noise) => line.includes(noise)))
     .filter(
       (line) =>
         !line.startsWith("#") &&

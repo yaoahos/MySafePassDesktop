@@ -40,3 +40,19 @@ test("releaseNotes 不限制条数与单行长度", () => {
   assert.equal(notes[12], longLine);
   assert.equal(longLine.length > 90, true);
 });
+
+/**
+ * 行首是变更动词的内容一律保留：以前按关键词过滤，
+ * 含「安装包」的修复条目会被当成发布信息丢掉，更新弹窗里看起来像日志没更新。
+ */
+test("releaseNotes 保留含安装包字样的修复条目", () => {
+  const raw = `**2026/12/02 · 1.0.1**
+- 修复：检查更新时把安装包下载地址误判为无效，无法直接下载安装包
+- 安装包大小：2,400,658 字节
+- SHA-256：\`A109169B\`
+- 适用系统：Windows 10 / 11
+`;
+  assert.deepEqual(releaseNotes(raw), [
+    "修复：检查更新时把安装包下载地址误判为无效，无法直接下载安装包",
+  ]);
+});
