@@ -37,56 +37,26 @@ export function formatSize(bytes: number): string {
   return `${bytes} B`;
 }
 
-/** 对齐手机端 ClipboardHelper.copySensitive：复制敏感内容后 30 秒自动清空（仅当剪贴板仍是该内容时） */
-let clearTimer: ReturnType<typeof setTimeout> | null = null;
-let clearToken = 0;
-
-function scheduleClear(text: string): void {
-  const token = ++clearToken;
-  if (clearTimer) clearTimeout(clearTimer);
-  clearTimer = setTimeout(() => {
-    if (token !== clearToken) return; // 期间又复制了新内容，交由新定时器处理
-    clearTimer = null;
-    void (async () => {
-      // 必须先确认剪贴板仍是本应用复制的内容才清空。读失败时无法确认归属，
-      // 放弃清空，避免误删用户在其他应用里刚复制的内容。
-      try {
-        const cur = await navigator.clipboard.readText();
-        if (cur !== text) return; // 用户已在别处复制了别的内容，不动它
-      } catch {
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText("");
-      } catch {
-        /* 清空失败忽略 */
-      }
-    })();
-  }, 30_000);
-}
-
-/** 复制文本到剪贴板。sensitive=true 时 30 秒后尝试自动清空（仅敏感内容）。 */
-export async function copyText(text: string, sensitive = false): Promise<void> {
+/** 复制文本到剪贴板（失败时回退到 execCommand）。 */
+export async function copyText(text: string): Promise<void> {
   if (!text) return;
-  let ok = false;
   try {
     await navigator.clipboard.writeText(text);
-    ok = true;
+    return;
   } catch {
     // 回退到 execCommand
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      ok = document.execCommand("copy");
-    } finally {
-      ta.remove();
-    }
   }
-  if (ok && sensitive) scheduleClear(text);
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+  } finally {
+    ta.remove();
+  }
 }
 
 export function arrayBufferToBase64(buf: ArrayBuffer): string {

@@ -4,11 +4,11 @@ MySafePass 桌面版是一个离线优先的密码管理器。界面与数据模
 
 - 项目名：`MySafePass Desktop`
 - 应用标识：`com.yaoahos.mysafepass.desktop`
-- 正式版本：`1.0.1`
+- 正式版本：`1.0.2`
 - 支持平台：Windows 10 / 11（x64，需要 WebView2 运行时）
-- 安装包：`MySafePass_1.0.1_x64-setup.exe`（NSIS）
-- 安装包大小：2,399,175 字节
-- SHA-256：`68DF64089388453D00D1BBB100BCA2BEE8F23B087A8AD763F93B5BFF7D505204`
+- 安装包：`MySafePass_1.0.2_x64-setup.exe`（NSIS）
+- 安装包大小：2,412,523 字节
+- SHA-256：`5B609CE93517400B2D2F2B700B4D04DE7D01F980D318BC813D4C0D6A5C6D1C59`
 - 发布下载：[Releases](https://github.com/yaoahos/MySafePassDesktop/releases)
 
 > 本项目为独立实现，未使用任何第三方应用的源代码；界面与交互仅作设计参考。密码库格式与 Android 版互通。
@@ -71,7 +71,7 @@ MySafePass Desktop 面向希望把密码数据掌握在自己手里的用户。�
 - 同步发现云端已删除当前库时弹窗提示「删除本地 / 恢复到云端」，可选「稍后处理」（之后只在手动同步时再提示）。
 - 安全中心：半圆仪表 + 已泄露 / 弱密码 / 重复使用 / 长期未更新四类统计，支持 HIBP k-匿名查询。
 - 密码生成器：随机密码与口令短语，可指定字符集、排除易混淆字符。
-- 复制敏感内容 30 秒后自动清空剪贴板（与手机端一致，仅当内容未变时清空）。
+- 一键复制字段内容到系统剪贴板。
 
 **导入导出与外观**
 
@@ -136,7 +136,7 @@ MySafePass Desktop 面向希望把密码数据掌握在自己手里的用户。�
 ### 4. 桌面侧防护
 
 - 主密码只在解锁期间驻留内存，锁定即丢弃。
-- 复制密码 30 秒后自动清空剪贴板（内容未变时才清）。
+- 复制操作只写入系统剪贴板，不驻留后台，也不在过后改写剪贴板。
 - 自动锁定按闲置时间触发，可设为 0 关闭。
 
 > 安全边界：主密码遗忘后无法恢复；请同时保留加密备份。任何密码管理器都不能防御已被植入木马或实时录屏的设备。
@@ -175,7 +175,7 @@ npx tauri build
 产物：
 
 ```text
-src-tauri/target/release/bundle/nsis/MySafePass_1.0.1_x64-setup.exe
+src-tauri/target/release/bundle/nsis/MySafePass_1.0.2_x64-setup.exe
 ```
 
 首次打包会自动下载 NSIS 打包工具链，需要能访问外网；网络受限时请自行配置代理或镜像后再重试。
@@ -278,21 +278,34 @@ MySafePassDesktop/
 
 ## 九、开源组件与致谢
 
+本项目使用或依赖以下开源项目，感谢其作者与社区：
+
 - [Tauri](https://tauri.app/) — Apache-2.0 / MIT
 - [Rust](https://www.rust-lang.org/) — Apache-2.0 / MIT
 - [React](https://react.dev/) — MIT
 - [Vite](https://vite.dev/) — MIT
+- [jsQR](https://github.com/cozmo/jsQR) — Apache-2.0
 - [RustCrypto AEADs](https://github.com/RustCrypto/AEADs) — Apache-2.0 / MIT
+- [Argon2](https://github.com/RustCrypto/password-hashes) — Apache-2.0 / MIT
 - [quick-xml](https://github.com/tafia/quick-xml) — MIT
 - [reqwest](https://github.com/seanmonstar/reqwest) — Apache-2.0 / MIT
 - [serde](https://serde.rs/) — Apache-2.0 / MIT
 - [Have I Been Pwned](https://haveibeenpwned.com/) — 泄露查询 API
+
+Tauri 窗口层（wry / dom_query / tray-icon 依赖链）间接引入了 5 个 MPL-2.0 组件（`cssparser`、`cssparser-macros`、`dtoa-short`、`selectors`、`option-ext`），均以未修改的 crate 原样使用；其告知与源码地址见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。完整的第三方组件清单、版本、许可证及 Apache-2.0 / MPL-2.0 全文分别见该文件与 `src/licenses/` 目录。
 
 界面设计参考公开截图，代码、数据结构和实现均为独立完成。
 
 ---
 
 ## 十、版本记录
+
+**2026/12/21 · 1.0.2**
+- 新增：弹窗支持按 ESC 键关闭
+- 优化：主题色调节覆盖全部界面元素，强调色切换后配色统一
+- 优化：界面阴影与分隔线美化，列表卡片改用细边框
+- 优化：解锁页视觉，收敛阴影并柔化背景装饰
+- 变更：移除剪贴板内容自动清除功能
 
 **2026/12/02 · 1.0.1**
 - 修复：进程被强制结束后点击图标无法启动
@@ -308,6 +321,6 @@ MySafePassDesktop/
 - 多端同步：同一 WebDAV 目录下多库同步、云端清单条件写避免互相覆盖、解锁即同步、自动与手动同步、双向增量合并、云端删除提示、改名后仍同步同一文件
 - 备份与迁移：本地备份、导出加密备份文件（`.spv`）、CSV / XML / JSON 导入导出，导出走系统保存对话框
 - 密码工具：密码生成器（随机密码与口令短语）、安全中心（强度、重复使用、长期未更新、HIBP 泄露查询）
-- 安全机制：设置中的敏感字段用 Windows DPAPI 保护、剪贴板 30 秒自动清空、密钥与主密码在内存中用后擦除、无遥测
+- 安全机制：设置中的敏感字段用 Windows DPAPI 保护、密钥与主密码在内存中用后擦除、无遥测
 - 外观与交互：20 种主题色与自定义配色、浅色 / 深色 / 跟随系统、自定义标题栏、三栏自适应布局、条目预览卡片
 - 其他：检查更新与就地升级、空闲自动锁定、单实例运行

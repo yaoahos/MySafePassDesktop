@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Dialog } from "../components/Dialog";
+import { LicenseDialog } from "./LicenseDialog";
 import { checkUpdate, updateDownloadAndInstall } from "../api";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { UpdateInfo } from "../types";
@@ -9,20 +10,12 @@ import { APP_VERSION } from "../version";
 const PROJECT_URL = "https://github.com/yaoahos/MySafePassDesktop";
 const RELEASES_URL = "https://github.com/yaoahos/MySafePassDesktop/releases";
 
-const LINKS: { name: string; url: string }[] = [
-  { name: "Tauri", url: "https://tauri.app" },
-  { name: "React", url: "https://react.dev" },
-  { name: "Vite", url: "https://vitejs.dev" },
-  { name: "RustCrypto", url: "https://github.com/RustCrypto/AEADs" },
-  { name: "quick-xml", url: "https://github.com/tafia/quick-xml" },
-  { name: "reqwest", url: "https://github.com/seanmonstar/reqwest" },
-];
-
 export function AboutDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
   const [checking, setChecking] = useState(false);
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [status, setStatus] = useState<string>("尚未检查更新");
   const [installing, setInstalling] = useState(false);
+  const [showLicenses, setShowLicenses] = useState(false);
 
   const open = (url: string) => {
     void openUrl(url).catch(() => ctx.notify("链接打开失败，请稍后重试", "error"));
@@ -62,6 +55,7 @@ export function AboutDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void
   };
 
   return (
+    <>
     <Dialog title="关于 MySafePass" onClose={onClose} width={560}>
       <div className="about-head">
         <img className="about-logo" src="/icon.png" alt="" />
@@ -90,13 +84,23 @@ export function AboutDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void
       </div>
 
       <div className="about-card">
+        <div className="about-title">开源协议</div>
+        <div className="about-text muted">
+          本项目以 MIT 许可证发布，允许自由使用、复制、修改、合并、发布、分发及销售，
+          但须在所有副本或实质性部分中保留版权声明与许可声明。软件按「原样」提供，不作任何明示或默示担保。
+        </div>
+      </div>
+
+      <div className="about-card">
         <div className="about-title">开源致谢</div>
+        <div className="about-text muted">
+          本项目使用 Tauri、React、Vite、RustCrypto、reqwest 等开源项目，各自遵循其仓库中的开源许可证。
+          安装包内附组件清单与许可全文，可离线查看。
+        </div>
         <div className="about-links">
-          {LINKS.map((l) => (
-            <button key={l.name} className="about-link" onClick={() => open(l.url)}>
-              {l.name}
-            </button>
-          ))}
+          <button className="about-link" onClick={() => setShowLicenses(true)}>
+            查看完整许可
+          </button>
         </div>
       </div>
 
@@ -145,5 +149,7 @@ export function AboutDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void
         MySafePass 是独立实现，与任何第三方产品无关联。
       </div>
     </Dialog>
+    {showLicenses && <LicenseDialog onClose={() => setShowLicenses(false)} />}
+    </>
   );
 }

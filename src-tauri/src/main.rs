@@ -14,11 +14,44 @@ use tauri::Manager;
 /// ——宁可多开，也不能打不开。
 #[cfg(windows)]
 fn claim_single_instance() {
-    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
-    use windows_sys::Win32::System::Threading::CreateMutexW;
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND};
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, CreateMutexW, GetCurrentThreadId};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+        SetForegroundWindow, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_SHOWWINDOW, SW_RESTORE, SW_SHOW,
     };
+
+    /// 把已存在实例的窗口拉到前台。
+    ///
+    /// 以前只调一次 `SetForegroundWindow`：Windows 的前台锁经常拒绝一个刚启动的
+    /// 进程去抢前台（尤其是上一次点击把另一个窗口带到前面后），于是用户点图标
+    /// 看起来「没反应」——窗口其实还在后面。这里先还原/显示，再按需要把当前前台
+    /// 窗口的输入队列临时挂到本线程上重试一次，基本能稳定置前。
+    unsafe fn activate(hwnd: HWND) {
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        } else {
+            ShowWindow(hwnd, SW_SHOW);
+        }
+        BringWindowToTop(hwnd);
+        // 先无条件置顶/显示一次：某些情况下 ShowWindow 被系统忽略，SetWindowPos
+        // 能强制让窗口回到 Z 序最前并可见。
+        SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        if SetForegroundWindow(hwnd) != 0 {
+            return;
+        }
+        let foreground = GetForegroundWindow();
+        if !foreground.is_null() {
+            let fg_thread = GetWindowThreadProcessId(foreground, std::ptr::null_mut());
+            let me = GetCurrentThreadId();
+            if fg_thread != 0 && fg_thread != me {
+                AttachThreadInput(me, fg_thread, 1);
+                SetForegroundWindow(hwnd);
+                AttachThreadInput(me, fg_thread, 0);
+            }
+        }
+    }
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -54,8 +87,7 @@ fn claim_single_instance() {
         return;
     }
     unsafe {
-        ShowWindow(hwnd, SW_RESTORE);
-        SetForegroundWindow(hwnd);
+        activate(hwnd);
     }
     std::process::exit(0);
 }
@@ -63,7 +95,35 @@ fn claim_single_instance() {
 #[cfg(not(windows))]
 fn claim_single_instance() {}
 
+/// 启动期 panic 在窗口子系统里原本只写进看不见的 stderr，用户看到的就是
+/// 「双击图标没反应」。这里弹一个对话框，至少把失败原因亮出来。
+#[cfg(windows)]
+fn install_panic_dialog() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    std::panic::set_hook(Box::new(|info| {
+        let text = wide(&format!("MySafePass 启动失败：\n{info}"));
+        let title = wide("MySafePass");
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                title.as_ptr(),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }));
+}
+
+#[cfg(not(windows))]
+fn install_panic_dialog() {}
+
 fn main() {
+    install_panic_dialog();
     claim_single_instance();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { pushEsc } from "../escDismiss";
 
-/** 弹窗外壳：不能点外部关闭、不能 Esc 关闭；关闭统一走右上角 X（无底部关闭按钮，v1 项 0）。 */
+/** 弹窗外壳：点外部不关闭；关闭走右上角 X 或 Esc（经全局栈，只关最顶层浮层）。 */
 export function Dialog({
   title,
   onClose,
@@ -19,17 +20,11 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // 捕获阶段吞掉 Esc —— 弹窗只能通过右上角 X 自己关闭
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, []);
+  // Esc 关闭：注册到全局栈，只关最顶层浮层（嵌套弹窗/下拉不会被一次 Esc 全关）。
+  // onClose 每次渲染可能变化，用 ref 指向最新的处理函数，注册 effect 只跑一次。
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => pushEsc(() => closeRef.current()), []);
 
   // 把键盘焦点保持在弹窗内（点击外部后 Tab 不会跑到背景页面）
   useEffect(() => {

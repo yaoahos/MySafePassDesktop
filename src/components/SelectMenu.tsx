@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { pushEsc } from "../escDismiss";
 
 /**
  * 自绘下拉选择器。
@@ -68,19 +69,17 @@ export function SelectMenu({
       const t = e.target as Node;
       if (!boxRef.current?.contains(t) && !menuRef.current?.contains(t)) close();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
     // fixed 浮层不会跟随容器滚动，滚动或缩放时直接收起，避免错位。
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
+    // Esc 关闭走全局栈：展开时注册，位于所属弹窗之上，Esc 先关下拉、弹窗保留。
+    const unregisterEsc = pushEsc(close);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
+      unregisterEsc();
     };
   }, [open, close]);
 

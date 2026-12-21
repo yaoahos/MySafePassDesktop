@@ -104,7 +104,7 @@ async function copyTotpCode(value: string): Promise<"ok" | "bad-key" | "fail"> {
     if (!params) return "bad-key";
     const code = await generateTotp(params, Math.floor(Date.now() / 1000 / params.period));
     if (!code) return "bad-key";
-    await copyText(code, true);
+    await copyText(code);
     return "ok";
   } catch {
     return "fail";
@@ -623,8 +623,8 @@ function ItemDetailInner({
                             });
                             return;
                           }
-                          void copyText(f.value, isMaskedField(f.type, f.sensitive)).then(
-                            () => notify(`已复制“${f.label}”，30 秒后自动清空`, "success"),
+                          void copyText(f.value).then(
+                            () => notify(`已复制“${f.label}”`, "success"),
                             () => notify("复制失败", "error"),
                           );
                         }}
@@ -882,8 +882,8 @@ function ItemDetailInner({
                   className="icon-btn"
                   title="复制"
                   onClick={() => {
-                    void copyText(f.value, isMaskedField(f.type, f.sensitive)).then(
-                      () => notify(`已复制“${f.label}”，30 秒后自动清空`, "success"),
+                    void copyText(f.value).then(
+                      () => notify(`已复制“${f.label}”`, "success"),
                       () => notify("复制失败", "error"),
                     );
                   }}

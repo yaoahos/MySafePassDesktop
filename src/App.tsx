@@ -250,6 +250,17 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  // 切换页面（分区/列表视图）时自动关掉顶部提示：上一条说的是上一页做的事，
+  // 留到新页面会让人以为新页面也出了同样的问题（对齐手机端 screen 切换清提示）。
+  // 用 ref 跳过首次挂载，且 section 变化发生在解锁/开库重置时也不误伤紧随其后的操作提示。
+  const prevSection = useRef(section);
+  useEffect(() => {
+    if (prevSection.current !== section) {
+      prevSection.current = section;
+      setToast(null);
+    }
+  }, [section]);
+
   // 去掉网页感右键菜单（刷新/打印/另存为…）；输入框内保留系统菜单以便粘贴（v1 项 0）
   useEffect(() => {
     const onCtx = (e: MouseEvent) => {
@@ -281,6 +292,8 @@ export default function App() {
       root.setProperty("--card-border", tint(dark ? 0.13 : 0.11));
       root.setProperty("--auth-glow", tint(dark ? 0.09 : 0.07));
       root.setProperty("--auth-ring", tint(dark ? 0.075 : 0.055));
+      root.setProperty("--primary-shadow", tint(dark ? 0.22 : 0.16));
+      root.setProperty("--primary-fill", tint(dark ? 0.22 : 0.18));
       root.setProperty("--hover", tint(dark ? 0.1 : 0.06));
     };
     apply();

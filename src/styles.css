@@ -23,12 +23,15 @@ body,
   --card-border: rgba(22, 119, 255, 0.11);
   --auth-glow: rgba(22, 119, 255, 0.07);
   --auth-ring: rgba(22, 119, 255, 0.055);
+  --primary-shadow: rgba(22, 119, 255, 0.16);
+  --primary-fill: rgba(22, 119, 255, 0.18);
   --primary: #1677ff;
   --primary-soft: #e8f1ff;
   --hover: rgba(22, 119, 255, 0.06);
   --danger: #dc2626;
   --star: #f59e0b;
-  --shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.045), 0 3px 10px rgba(16, 24, 40, 0.035);
+  --auth-panel-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 30px rgba(16, 24, 40, 0.06);
   --overlay: rgba(15, 20, 30, 0.45);
   /* 顶栏图标色调（语义化，随主题/暗色联动） */
   --tone-primary: var(--primary);
@@ -54,10 +57,13 @@ body,
   --card-border: rgba(77, 155, 255, 0.13);
   --auth-glow: rgba(77, 155, 255, 0.09);
   --auth-ring: rgba(77, 155, 255, 0.075);
+  --primary-shadow: rgba(77, 155, 255, 0.22);
+  --primary-fill: rgba(77, 155, 255, 0.22);
   --primary: #4d9bff;
   --primary-soft: #14294a;
   --hover: rgba(77, 155, 255, 0.1);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 3px 10px rgba(0, 0, 0, 0.22);
+  --auth-panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.28);
   --overlay: rgba(0, 0, 0, 0.55);
   /* 顶栏图标色调：暗色下提亮，保证对比度 */
   --tone-primary: var(--primary);
@@ -492,8 +498,8 @@ textarea.input {
   border-radius: 12px;
   padding: 12px;
   cursor: pointer;
-  box-shadow: var(--shadow);
-  border: 1px solid transparent;
+  /* 列表密集排列，用细边框分隔而非逐卡阴影，避免阴影互相叠加发灰 */
+  border: 1px solid var(--border-soft);
   text-align: left;
   color: var(--text);
   width: 100%;
@@ -505,7 +511,7 @@ textarea.input {
 
 .item-card.selected {
   background: var(--primary-soft);
-  box-shadow: none;
+  border-color: var(--card-border);
 }
 
 .item-icon {
@@ -951,7 +957,7 @@ textarea.input {
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 12px 36px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.05);
 }
 
 /* 弹窗获得焦点时不要显示浏览器默认的黑/深色轮廓线 */
@@ -1087,7 +1093,7 @@ textarea.input {
   gap: 12px;
 }
 .theme-dialog .theme-swatch {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 0 0 1px var(--border-soft);
 }
 
 .label-manager-dialog .label-list-row {
@@ -1375,9 +1381,9 @@ textarea.input {
   background: repeating-radial-gradient(
     circle at center,
     transparent 0,
-    transparent 118px,
-    var(--auth-ring) 118px,
-    var(--auth-ring) 119px
+    transparent 117px,
+    var(--auth-ring) 119px,
+    transparent 121px
   );
   pointer-events: none;
 }
@@ -1429,7 +1435,7 @@ textarea.input {
   animation: toast-in 0.22s ease;
   background: #e3f0fb;
   color: #2563eb;
-  border: 0.5px solid #b5d4f4;
+  border: 1px solid #b5d4f4;
 }
 
 .toast.error {
@@ -1703,13 +1709,23 @@ textarea.input {
 /* ================= 解锁页（对齐移动端 UnlockScreen） ================= */
 .auth-panel {
   width: min(460px, 92vw);
+  position: relative;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 22px;
   padding: 34px 34px 30px;
-  box-shadow:
-    0 24px 60px rgba(15, 23, 42, 0.14),
-    0 2px 6px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--auth-panel-shadow);
+}
+/* 顶部一道极淡的主题色高光，给纯色卡片一点层次，不引入额外阴影 */
+.auth-panel::before {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--card-border), transparent);
+  pointer-events: none;
 }
 .auth-hero { text-align: center; margin-bottom: 26px; }
 .auth-appicon {
@@ -1717,7 +1733,7 @@ textarea.input {
   height: 76px;
   border-radius: 20px;
   object-fit: cover;
-  box-shadow: 0 10px 26px rgba(22, 119, 255, 0.22);
+  box-shadow: 0 6px 16px var(--primary-shadow);
 }
 .auth-appname {
   font-size: 24px;
@@ -1875,7 +1891,7 @@ textarea.input {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.05);
 }
 
 .select-option {
@@ -2303,8 +2319,8 @@ input[type="password"]::-ms-clear {
 
 .qr-shot-rect {
   position: absolute;
-  border: 2px solid #1677ff;
-  background: rgba(22, 119, 255, 0.18);
+  border: 2px solid var(--primary);
+  background: var(--primary-fill);
   pointer-events: none;
 }
 
