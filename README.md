@@ -4,11 +4,11 @@ MySafePass 桌面版是一个离线优先的密码管理器。界面与数据模
 
 - 项目名：`MySafePass Desktop`
 - 应用标识：`com.yaoahos.mysafepass.desktop`
-- 正式版本：`1.0.2`
+- 正式版本：`1.0.3`
 - 支持平台：Windows 10 / 11（x64，需要 WebView2 运行时）
-- 安装包：`MySafePass_1.0.2_x64-setup.exe`（NSIS）
-- 安装包大小：2,412,523 字节
-- SHA-256：`5B609CE93517400B2D2F2B700B4D04DE7D01F980D318BC813D4C0D6A5C6D1C59`
+- 安装包：`MySafePass_1.0.3_x64-setup.exe`（NSIS）
+- 安装包大小：2,413,799 字节
+- SHA-256：`C40C68069F4B6E98B5271616580B2189991FC7E087F8A1E4AEDAEADC606C715F`
 - 发布下载：[Releases](https://github.com/yaoahos/MySafePassDesktop/releases)
 
 > 本项目为独立实现，未使用任何第三方应用的源代码；界面与交互仅作设计参考。密码库格式与 Android 版互通。
@@ -175,7 +175,7 @@ npx tauri build
 产物：
 
 ```text
-src-tauri/target/release/bundle/nsis/MySafePass_1.0.2_x64-setup.exe
+src-tauri/target/release/bundle/nsis/MySafePass_1.0.3_x64-setup.exe
 ```
 
 首次打包会自动下载 NSIS 打包工具链，需要能访问外网；网络受限时请自行配置代理或镜像后再重试。
@@ -299,6 +299,11 @@ Tauri 窗口层（wry / dom_query / tray-icon 依赖链）间接引入了 5 个 
 ---
 
 ## 十、版本记录
+
+**2026/12/27 · 1.0.3**
+- 新增：Gitee 更新渠道，不可用时自动回退 GitHub
+- 优化：关于弹窗「更新」区块布局与控件尺寸
+- 优化：安装包下载校验，补充 Gitee 渠道域名白名单与文件头、体积检查
 
 **2026/12/21 · 1.0.2**
 - 新增：弹窗支持按 ESC 键关闭
