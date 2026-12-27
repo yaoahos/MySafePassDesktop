@@ -186,9 +186,6 @@ src-tauri/target/release/bundle/nsis/MySafePass_1.0.3_x64-setup.exe
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-- 当前 127 个测试通过（117 个单元测试 + 3 个命令层 E2E + 6 个 WebDAV 双设备、冲突与清单条件写 E2E + 1 个 mock 冒烟），另有 1 个实网 HIBP 测试默认跳过（`cargo test -- --ignored`）。
-- 跨端字节兼容：`interop/` 下用手机端 Kotlin core 生成夹具，验证 Rust 能解、手机端能解 Rust 写出的 `.spv`，明文 JSON 逐字节一致。
-
 ---
 
 ## 六、使用说明
