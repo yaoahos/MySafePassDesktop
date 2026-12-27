@@ -66,6 +66,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   defaultLabelId: null,
   lastVaultId: null,
   checkUpdatesOnLaunch: true,
+  updateChannel: "gitee",
 };
 
 /**

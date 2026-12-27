@@ -125,6 +125,8 @@ export interface UpdateInfo {
   assetUrl: string;
   assetSize: number;
   notes: string;
+  /** 命中的更新渠道（Gitee / GitHub） */
+  channel: string;
 }
 
 export interface BackupInfo {
@@ -170,6 +172,8 @@ export interface AppSettings {
   lastVaultId: string | null;
   /** 启动时自动检查更新 */
   checkUpdatesOnLaunch: boolean;
+  /** 更新渠道：gitee（国内直连，默认）/ github（备用，失败自动回退） */
+  updateChannel: string;
 }
 
 export type SyncStrategy = "KEEP_LOCAL" | "MERGE";

@@ -183,10 +183,17 @@ pub struct AppSettings {
     /// 启动时自动检查更新（新版本只提示，不自动下载）
     #[serde(default = "default_true")]
     pub check_updates_on_launch: bool,
+    /// 更新渠道：gitee（国内直连，默认）/ github（备用，失败自动回退）
+    #[serde(default = "default_update_channel")]
+    pub update_channel: String,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_update_channel() -> String {
+    "gitee".to_string()
 }
 
 impl Default for AppSettings {
@@ -205,6 +212,7 @@ impl Default for AppSettings {
             default_label_id: None,
             last_vault_id: None,
             check_updates_on_launch: true,
+            update_channel: default_update_channel(),
         }
     }
 }
@@ -1637,6 +1645,8 @@ pub struct UpdateInfo {
     pub asset_url: String,
     pub asset_size: u64,
     pub notes: String,
+    /// 命中的更新渠道（Gitee / GitHub）
+    pub channel: String,
 }
 
 /// 版本比较：按段取前导数字（对齐 Android 的 `GitHubUpdater.numbers()`）。
@@ -1685,6 +1695,53 @@ fn format_unix_local(ts: i64) -> String {
 
 /// 桌面版 Release 仓库（推送后即可用；未发布时返回可读错误）
 const UPDATE_REPO: &str = "yaoahos/MySafePassDesktop";
+
+/// 更新渠道；Gitee 为国内默认，GitHub 作为备用与自动回退。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpdateChannel {
+    Gitee,
+    GitHub,
+}
+
+impl UpdateChannel {
+    fn from_key(key: &str) -> Self {
+        if key.eq_ignore_ascii_case("github") {
+            Self::GitHub
+        } else {
+            Self::Gitee
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Gitee => "Gitee",
+            Self::GitHub => "GitHub",
+        }
+    }
+
+    fn api(self) -> String {
+        match self {
+            Self::Gitee => format!("https://gitee.com/api/v5/repos/{UPDATE_REPO}/releases/latest"),
+            Self::GitHub => format!("https://api.github.com/repos/{UPDATE_REPO}/releases/latest"),
+        }
+    }
+
+    fn page_base(self) -> &'static str {
+        match self {
+            Self::Gitee => "https://gitee.com/yaoahos/MySafePassDesktop",
+            Self::GitHub => "https://github.com/yaoahos/MySafePassDesktop",
+        }
+    }
+
+    /// 首选渠道排最前，其余按国内优先顺序兜底。
+    fn ordered_from(self) -> Vec<Self> {
+        let other = match self {
+            Self::Gitee => Self::GitHub,
+            Self::GitHub => Self::Gitee,
+        };
+        vec![self, other]
+    }
+}
 
 /// 检查更新失败的原因。所有面向用户的文案都从这里出：
 /// 将来换更新源（GitHub → 自建地址 / 对象存储）时只改这个类型，前端不用动。
@@ -1758,12 +1815,11 @@ fn pick_installer_asset(assets: Option<&Vec<serde_json::Value>>) -> InstallerAss
         .unwrap_or_default()
 }
 
-/// GitHub 白名单域名。下载时每一跳重定向都要复核，不能只看初始 URL。
+/// Gitee / GitHub 白名单域名。下载时每一跳重定向都要复核，不能只看初始 URL。
 ///
-/// `release-assets.githubusercontent.com` 是现役的资产分发域名：
-/// `github.com/.../releases/download/...` 会 302 到这里。少了它，重定向第一跳就被拒。
-/// `objects.` / `github-releases.` 是旧域名，保留兼容老版本的跳转。
-fn github_host_allowed(url: &str) -> bool {
+/// `gitee.com` 的 releases/download 会 302 到 `attach_files`，再 302 到
+/// `foruda.gitee.com`；`github.com` 会 302 到 `release-assets.githubusercontent.com`。
+fn update_host_allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
@@ -1773,6 +1829,9 @@ fn github_host_allowed(url: &str) -> bool {
         "objects.githubusercontent.com",
         "github-releases.githubusercontent.com",
         "release-assets.githubusercontent.com",
+        "gitee.com",
+        "api.gitee.com",
+        "foruda.gitee.com",
     ]
     .iter()
     .any(|allowed| host.eq_ignore_ascii_case(allowed))
@@ -1787,10 +1846,34 @@ fn sha256_from_digest(digest: &str) -> Option<String> {
     Some(hex.to_ascii_lowercase())
 }
 
-/// 从官方仓库取最新 Release 元数据。检查更新与下载共用同一来源，
-/// 下载命令绝不信任前端传入的地址。
-async fn fetch_latest_release(client: &reqwest::Client) -> CmdResult<serde_json::Value> {
-    let url = format!("https://api.github.com/repos/{UPDATE_REPO}/releases/latest");
+/// 按渠道顺序取最新 Release 元数据；首选渠道无发布或没有可用安装包时自动回退。
+/// 检查更新与下载共用同一来源，下载命令绝不信任前端传入的地址。
+async fn fetch_latest_release(
+    client: &reqwest::Client,
+    channel: UpdateChannel,
+) -> CmdResult<(serde_json::Value, UpdateChannel)> {
+    let mut last_err = UpdateFailure::NoRelease.text();
+    for ch in channel.ordered_from() {
+        match fetch_one_release(client, ch).await {
+            Ok(body) => {
+                let asset = pick_installer_asset(body.get("assets").and_then(|v| v.as_array()));
+                if asset.url.is_empty() || !update_host_allowed(&asset.url) {
+                    last_err = "这个版本没有可用的安装包".to_string();
+                    continue;
+                }
+                return Ok((body, ch));
+            }
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
+}
+
+async fn fetch_one_release(
+    client: &reqwest::Client,
+    channel: UpdateChannel,
+) -> CmdResult<serde_json::Value> {
+    let url = channel.api();
     // 网络抖动重试两次；限流与 4xx/5xx 不重试，避免白白消耗配额
     let mut last_err = UpdateFailure::Connect;
     let mut resp = None;
@@ -1860,13 +1943,17 @@ pub fn app_version() -> String {
 }
 
 #[tauri::command]
-pub async fn check_update() -> CmdResult<UpdateInfo> {
+pub async fn check_update(state: State<'_, AppState>) -> CmdResult<UpdateInfo> {
+    let channel = {
+        let inner = state.inner.lock().map_err(|_| LOCK_BROKEN)?;
+        UpdateChannel::from_key(&inner.settings.update_channel)
+    };
     let client = reqwest::Client::builder()
         .user_agent("MySafePass-Desktop")
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| format!("初始化网络失败：{e}"))?;
-    let body = fetch_latest_release(&client).await?;
+    let (body, channel) = fetch_latest_release(&client, channel).await?;
     let tag = body
         .get("tag_name")
         .and_then(|v| v.as_str())
@@ -1890,10 +1977,16 @@ pub async fn check_update() -> CmdResult<UpdateInfo> {
         current: app_version,
         latest,
         has_update,
-        url: html_url,
+        // Gitee 的 Release API 不返回 html_url，按渠道拼接发布页。
+        url: if html_url.is_empty() {
+            format!("{}/releases/tag/{tag}", channel.page_base())
+        } else {
+            html_url
+        },
         asset_url: asset.url,
         asset_size: asset.size,
         notes,
+        channel: channel.label().to_string(),
     })
 }
 
@@ -1901,35 +1994,43 @@ pub async fn check_update() -> CmdResult<UpdateInfo> {
 ///
 /// 安全链路（缺一不可）：
 /// 1. 地址、大小、SHA-256 全部由后端从官方 Release 重新获取，前端传什么都不算；
-/// 2. 每一跳重定向都复核 GitHub 域名白名单；
-/// 3. 流式下载并限额，逐字节算 SHA-256 与 Release 的 digest 比对；
-/// 4. 再校验体积与 MZ 头，写入随机独占创建的临时文件后才启动安装。
+/// 2. 每一跳重定向都复核 Gitee / GitHub 域名白名单；
+/// 3. 流式下载并限额，逐字节算 SHA-256 与 Release 的 digest 比对（GitHub 渠道）；
+///    Gitee API 不提供 digest/size，改用域名白名单 + NSIS 命名 + MZ 头 + 体积区间校验；
+/// 4. 写入随机独占创建的临时文件后才启动安装。
 #[tauri::command]
-pub async fn update_download_and_install() -> CmdResult<String> {
+pub async fn update_download_and_install(state: State<'_, AppState>) -> CmdResult<String> {
     use sha2::Digest;
     use std::io::Write;
 
     const MAX_INSTALLER_BYTES: u64 = 150 * 1024 * 1024;
+    const MIN_INSTALLER_BYTES: u64 = 512 * 1024;
 
+    let channel = {
+        let inner = state.inner.lock().map_err(|_| LOCK_BROKEN)?;
+        UpdateChannel::from_key(&inner.settings.update_channel)
+    };
     let api_client = reqwest::Client::builder()
         .user_agent("MySafePass-Desktop")
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| format!("初始化网络失败：{e}"))?;
-    let body = fetch_latest_release(&api_client).await?;
+    let (body, channel) = fetch_latest_release(&api_client, channel).await?;
     let asset = pick_installer_asset(body.get("assets").and_then(|v| v.as_array()));
     if asset.url.is_empty() {
         return Err("这个版本没有可用的安装包".to_string());
     }
-    let expected_hash = sha256_from_digest(&asset.digest)
-        .ok_or_else(|| "更新源未提供安装包校验值，已取消安装；请到下载页手动安装".to_string())?;
-    let expected_size = asset.size;
-    if expected_size == 0 || expected_size > MAX_INSTALLER_BYTES {
+    let expected_hash = sha256_from_digest(&asset.digest);
+    if channel == UpdateChannel::GitHub && expected_hash.is_none() {
+        return Err("更新源未提供安装包校验值，已取消安装；请到下载页手动安装".to_string());
+    }
+    let expected_size = (asset.size > 0).then_some(asset.size);
+    if expected_size.is_some_and(|size| size > MAX_INSTALLER_BYTES) {
         return Err("安装包大小信息异常，已取消安装".to_string());
     }
 
     let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
-        if github_host_allowed(attempt.url().as_str()) {
+        if update_host_allowed(attempt.url().as_str()) {
             attempt.follow()
         } else {
             attempt.error("安装包下载地址被重定向到不受信任的主机")
@@ -1988,7 +2089,7 @@ pub async fn update_download_and_install() -> CmdResult<String> {
         .map_err(|e| format!("读取安装包失败：{e}"))?
     {
         total = total.saturating_add(chunk.len() as u64);
-        if total > expected_size || total > MAX_INSTALLER_BYTES {
+        if total > MAX_INSTALLER_BYTES || expected_size.is_some_and(|size| total > size) {
             drop(file);
             let _ = std::fs::remove_dir_all(&dir);
             return Err("安装包大小异常，已取消安装".to_string());
@@ -2009,10 +2110,11 @@ pub async fn update_download_and_install() -> CmdResult<String> {
 
     let actual_hash = format!("{:x}", hasher.finalize());
     let head = std::fs::read(&path).map_err(|e| format!("读取安装包失败：{e}"))?;
-    let valid = total == expected_size
-        && actual_hash == expected_hash
+    let valid = total >= MIN_INSTALLER_BYTES
         && head.starts_with(b"MZ")
-        && head.len() >= 512 * 1024;
+        && head.len() as u64 >= MIN_INSTALLER_BYTES
+        && expected_size.is_none_or(|size| total == size)
+        && expected_hash.as_deref().is_none_or(|hash| actual_hash == hash);
     if !valid {
         let _ = std::fs::remove_dir_all(&dir);
         return Err("安装包校验失败，已取消安装".to_string());
@@ -2085,18 +2187,58 @@ mod tests {
 
     #[test]
     fn update_redirect_host_whitelist() {
-        assert!(github_host_allowed("https://github.com/a/b"));
-        assert!(github_host_allowed(
+        assert!(update_host_allowed("https://github.com/a/b"));
+        assert!(update_host_allowed("https://api.gitee.com/api/v5/repos/yaoahos/MySafePassDesktop/releases/latest"));
+        assert!(update_host_allowed(
+            "https://gitee.com/yaoahos/MySafePassDesktop/releases/download/v1.0.2/MySafePass_1.0.2_x64-setup.exe"
+        ));
+        assert!(update_host_allowed(
+            "https://foruda.gitee.com/attach_file/123/mysafepass_1.0.2_x64-setup.exe?token=abc"
+        ));
+        assert!(update_host_allowed(
             "https://objects.githubusercontent.com/x"
         ));
         // GitHub 现在把 releases/download 302 到这个域名，缺了它就下载不了
-        assert!(github_host_allowed(
+        assert!(update_host_allowed(
             "https://release-assets.githubusercontent.com/github-production-release-asset/1/x?sp=r"
         ));
-        assert!(!github_host_allowed("https://evil.example.com/x"));
-        assert!(!github_host_allowed("http://github.com/x"));
+        assert!(!update_host_allowed("https://evil.example.com/x"));
+        assert!(!update_host_allowed("http://gitee.com/x"));
+        assert!(!update_host_allowed("https://evilgitee.com/x"));
+        assert!(!update_host_allowed("https://gitee.com@evil.example/x"));
         // 形似域名不能混过去
-        assert!(!github_host_allowed("https://github.com.evil.example/x"));
+        assert!(!update_host_allowed("https://github.com.evil.example/x"));
+    }
+
+    #[test]
+    fn update_channel_defaults_to_gitee_and_falls_back() {
+        assert_eq!(UpdateChannel::from_key(""), UpdateChannel::Gitee);
+        assert_eq!(UpdateChannel::from_key("unknown"), UpdateChannel::Gitee);
+        assert_eq!(UpdateChannel::from_key("GITEE"), UpdateChannel::Gitee);
+        assert_eq!(UpdateChannel::from_key("GitHub"), UpdateChannel::GitHub);
+        assert_eq!(
+            UpdateChannel::Gitee.ordered_from(),
+            vec![UpdateChannel::Gitee, UpdateChannel::GitHub]
+        );
+        assert_eq!(
+            UpdateChannel::GitHub.ordered_from(),
+            vec![UpdateChannel::GitHub, UpdateChannel::Gitee]
+        );
+        assert!(UpdateChannel::Gitee.api().starts_with("https://gitee.com/api/v5/repos/"));
+    }
+
+    #[test]
+    fn gitee_installer_asset_without_digest_is_accepted() {
+        use serde_json::json;
+
+        let assets = vec![json!({
+            "name": "MySafePass_1.0.2_x64-setup.exe",
+            "browser_download_url": "https://gitee.com/yaoahos/MySafePassDesktop/releases/download/v1.0.2/MySafePass_1.0.2_x64-setup.exe"
+        })];
+        let picked = pick_installer_asset(Some(&assets));
+        assert!(picked.url.contains("gitee.com"));
+        assert_eq!(picked.size, 0);
+        assert_eq!(picked.digest, "");
     }
 
     #[test]
