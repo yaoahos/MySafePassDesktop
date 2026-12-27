@@ -1615,6 +1615,59 @@ textarea.input {
 .about-link:hover { text-decoration: underline; }
 .about-foot { margin-top: 6px; line-height: 1.5; }
 
+/* 关于弹窗「更新」区块：统一按钮与设置行尺寸，避免小按钮配碎说明的松散感 */
+.about-card.about-update { padding: 16px 18px; }
+.about-card.about-update .about-title { margin-bottom: 4px; }
+.about-update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.about-update-actions .btn {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.about-update-status {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.about-update-sep {
+  height: 1px;
+  background: var(--border-soft);
+  margin: 4px 0 12px;
+}
+.about-update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 54px;
+  padding: 7px 0;
+}
+.about-update-row + .about-update-row { border-top: 1px solid var(--border-soft); }
+.about-update-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.about-update-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.about-update-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.about-update-select { flex: none; width: 224px; }
+
 /* ================= 条目预览态（对齐移动端 ItemViewScreen） ================= */
 .preview-hero {
   border: 1.5px solid var(--primary);

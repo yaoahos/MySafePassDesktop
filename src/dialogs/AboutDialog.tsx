@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Dialog } from "../components/Dialog";
+import { SelectMenu } from "../components/SelectMenu";
 import { LicenseDialog } from "./LicenseDialog";
 import { checkUpdate, updateDownloadAndInstall } from "../api";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -27,7 +28,10 @@ export function AboutDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void
     try {
       const r = await checkUpdate();
       setInfo(r);
-      setStatus(r.hasUpdate ? `发现新版本 ${r.latest}` : `已是最新版本（${r.current}）`);
+      setStatus(
+        (r.hasUpdate ? `发现新版本 ${r.latest}` : `已是最新版本（${r.current}）`) +
+          (r.channel ? ` · ${r.channel}` : "")
+      );
     } catch (e) {
       setInfo(null);
       setStatus(String(e));
@@ -112,37 +116,60 @@ export function AboutDialog({ ctx, onClose }: { ctx: AppCtx; onClose: () => void
         </div>
       </div>
 
-      <div className="about-card">
+      <div className="about-card about-update">
         <div className="about-title">更新</div>
-        <div className="row" style={{ gap: 10 }}>
-          <button className="btn sm" disabled={checking || installing} onClick={() => void check()}>
-            {checking ? "正在检查更新…" : "检查更新"}
-          </button>
-          {info?.hasUpdate && (
-            <button className="btn primary sm" disabled={installing} onClick={() => void install()}>
-              {installing ? "下载中…" : info.assetUrl ? "下载并安装" : "打开下载页"}
-            </button>
-          )}
-          <button className="btn sm" onClick={() => open(RELEASES_URL)}>
-            更新日志
-          </button>
-        </div>
-        <div className="setting-sub" style={{ marginTop: 8 }}>
-          {status}
-        </div>
-        <label className="check-row" style={{ marginTop: 10 }}>
+        <div className="about-update-row">
+          <label className="about-update-label" htmlFor="about-auto-check">
+            <span>启动时自动检查更新</span>
+            <span className="about-update-hint">
+              每次启动静默查询一次，发现新版本只提示，不会自动下载安装
+            </span>
+          </label>
           <input
+            id="about-auto-check"
+            className="about-update-check"
             type="checkbox"
             checked={ctx.settings.checkUpdatesOnLaunch}
             onChange={(e) =>
               void ctx.applySettings({ ...ctx.settings, checkUpdatesOnLaunch: e.target.checked })
             }
           />
-          启动时自动检查更新
-        </label>
-        <div className="setting-sub" style={{ marginTop: 4 }}>
-          开启后每次启动静默查询一次，发现新版本只提示，不会自动下载安装。
         </div>
+        <div className="about-update-row">
+          <div className="about-update-label">
+            <span>更新渠道</span>
+            <span className="about-update-hint">首选渠道不可用时自动回退另一渠道</span>
+          </div>
+          <div className="about-update-select">
+            <SelectMenu
+              block
+              value={ctx.settings.updateChannel || "gitee"}
+              title="更新渠道"
+              options={[
+                { value: "gitee", label: "Gitee" },
+                { value: "github", label: "GitHub" },
+              ]}
+              onChange={(v) => void ctx.applySettings({ ...ctx.settings, updateChannel: v })}
+            />
+          </div>
+        </div>
+
+        <div className="about-update-sep" />
+
+        <div className="about-update-actions">
+          <button className="btn" disabled={checking || installing} onClick={() => void check()}>
+            {checking ? "正在检查更新…" : "检查更新"}
+          </button>
+          {info?.hasUpdate && (
+            <button className="btn primary" disabled={installing} onClick={() => void install()}>
+              {installing ? "下载中…" : info.assetUrl ? "下载并安装" : "打开下载页"}
+            </button>
+          )}
+          <button className="btn" onClick={() => open(RELEASES_URL)}>
+            更新日志
+          </button>
+        </div>
+        <div className="about-update-status">{status}</div>
       </div>
 
       <div className="about-foot muted small">
